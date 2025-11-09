@@ -1,0 +1,236 @@
+-- LocalScript → StarterPlayerScripts
+
+local Players            = game:GetService("Players")
+local ContextActionService = game:GetService("ContextActionService")
+local RunService         = game:GetService("RunService")
+
+local player   = Players.LocalPlayer
+local character, humanoid, rootPart
+
+-- ==== CONFIGURATION =========================================================
+local KEYBIND          = Enum.KeyCode.T          -- press this key
+local UP_SPEED         = 90                      -- studs/sec upward
+local SIDE_SPEED       = 200                      -- studs/sec sideways
+local SIDE_DIRECTION   = Vector3.new(1, 0, 0)    -- 1 = right, -1 = left
+-- ===========================================================================
+
+local isActive = false
+local heartbeatConn
+
+-- Get character parts (and keep them updated on respawn)
+local function initCharacter()
+	character = player.Character or player.CharacterAdded:Wait()
+	humanoid  = character:WaitForChild("Humanoid")
+	rootPart  = character:WaitForChild("HumanoidRootPart")
+end
+initCharacter()
+player.CharacterAdded:Connect(initCharacter)
+
+-- ---------------------------------------------------------------------------
+local function startMovement()
+	if isActive then return end
+	isActive = true
+
+	heartbeatConn = RunService.Heartbeat:Connect(function(dt)
+		if not (rootPart and rootPart.Parent) then return end
+
+		-- Upward velocity
+		local upVel = Vector3.new(0, UP_SPEED, 0)
+
+		-- Sideways velocity in the direction the character is facing
+		local sideVel = rootPart.CFrame:VectorToWorldSpace(SIDE_DIRECTION * SIDE_SPEED)
+
+		-- Combine and apply (preserve any existing X/Z velocity you want to keep)
+		rootPart.Velocity = Vector3.new(
+			sideVel.X,               -- sideways X
+			UP_SPEED,                -- upward Y (override for clean lift)
+			sideVel.Z                -- sideways Z
+		)
+	end)
+end
+
+local function stopMovement()
+	if not isActive then return end
+	isActive = false
+
+	if heartbeatConn then
+		heartbeatConn:Disconnect()
+		heartbeatConn = nil
+	end
+
+	-- Optional: gently reset Y velocity when you release
+	if rootPart then
+		rootPart.Velocity = Vector3.new(rootPart.Velocity.X, 0, rootPart.Velocity.Z)
+	end
+end
+
+-- ---------------------------------------------------------------------------
+ContextActionService:BindAction(
+	"UpAndSideMove",
+	function(actionName, inputState, inputObject)
+		if inputState == Enum.UserInputState.Begin then
+			startMovement()
+		elseif inputState == Enum.UserInputState.End then
+			stopMovement()
+		end
+		return Enum.ContextActionResult.Pass
+	end,
+	false,
+	KEYBIND
+)
+
+-- Clean up on player leaving (good practice)
+player.CharacterRemoving:Connect(function()
+	stopMovement()
+end)
+
+
+
+-- Chaos Script - Keybind Version
+-- Keybinds:
+-- Insert = Toggle Menu Visibility
+-- B = Blood Dagger
+-- Y = Emerald Greatsword
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
+local SoundService = game:GetService("SoundService")
+local LocalPlayer = Players.LocalPlayer
+
+-- Create minimal GUI (for open/close button only)
+local ScreenGui = Instance.new("ScreenGui")
+local openmain = Instance.new("Frame")
+local open = Instance.new("TextButton")
+
+ScreenGui.Parent = game.CoreGui
+ScreenGui.Name = "ChaosScript_Keybind"
+
+-- Open Button (visible when menu is closed)
+openmain.Name = "openmain"
+openmain.Parent = ScreenGui
+openmain.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+openmain.Position = UDim2.new(0.001, 0, 0.79, 0)
+openmain.Size = UDim2.new(0, 100, 0, 28)
+openmain.Active = true
+openmain.Draggable = true
+openmain.Visible = true
+
+open.Name = "open"
+open.Parent = openmain
+open.BackgroundColor3 = Color3.fromRGB(216, 221, 86)
+open.Size = UDim2.new(1, 0, 1, 0)
+open.Font = Enum.Font.GothamBold
+open.Text = "Open Menu"
+open.TextColor3 = Color3.new(0, 0, 0)
+open.TextSize = 14
+open.TextWrapped = true
+
+-- Menu Frame (hidden by default)
+local main = Instance.new("Frame")
+local title = Instance.new("TextLabel")
+local close = Instance.new("TextButton")
+
+main.Name = "main"
+main.Parent = ScreenGui
+main.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+main.Position = UDim2.new(0.0203577988, 0, 0.641277611, 0)
+main.Size = UDim2.new(0, 332, 0, 211)
+main.Visible = false
+main.Active = true
+main.Draggable = true
+
+title.Name = "title"
+title.Parent = main
+title.BackgroundColor3 = Color3.new(1, 1, 1)
+title.Size = UDim2.new(0, 332, 0, 31)
+title.Font = Enum.Font.GothamBold
+title.Text = "Chaos Script - Keybinds Active"
+title.TextColor3 = Color3.new(0, 0, 0)
+title.TextSize = 16
+
+close.Name = "close"
+close.Parent = main
+close.BackgroundColor3 = Color3.fromRGB(216, 221, 86)
+close.Position = UDim2.new(0.879518092, 0, 0, 0)
+close.Size = UDim2.new(0, 40, 0, 31)
+close.Font = Enum.Font.GothamBlack
+close.Text = "Close"
+close.TextColor3 = Color3.new(0, 0, 0)
+close.TextScaled = true
+
+-- Functions
+local function fireWeapon(weaponName)
+    local menu = LocalPlayer.PlayerGui:FindFirstChild("Menu Screen")
+    if menu and menu:FindFirstChild("RemoteEvent") then
+        menu.RemoteEvent:FireServer(weaponName)
+        menu:Destroy()
+    else
+        warn("Menu Screen or RemoteEvent not found! Make sure to reset first.")
+    end
+end
+
+-- Toggle Menu
+local function toggleMenu()
+    main.Visible = not main.Visible
+    openmain.Visible = not main.Visible
+end
+
+-- Close Button
+close.MouseButton1Click:Connect(function()
+    main.Visible = false
+    openmain.Visible = true
+end)
+
+-- Open Button
+open.MouseButton1Click:Connect(function()
+    openmain.Visible = false
+    main.Visible = true
+end)
+
+-- Keybind Input
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+
+    if input.KeyCode == Enum.KeyCode.Insert then
+        toggleMenu()
+    elseif input.KeyCode == Enum.KeyCode.B then
+        fireWeapon("Blood Dagger")
+        StarterGui:SetCore("SendNotification", {
+            Title = "Chaos Script";
+            Text = "Blood Dagger Activated!";
+            Duration = 3
+        })
+    elseif input.KeyCode == Enum.KeyCode.Y then
+        fireWeapon("Emerald Greatsword")
+        StarterGui:SetCore("SendNotification", {
+            Title = "Chaos Script";
+            Text = "Emerald Greatsword Activated!";
+            Duration = 3
+        })
+    end
+end)
+
+-- Startup Sound & Notifications
+wait(1)
+local Sound = Instance.new("Sound", SoundService)
+Sound.SoundId = "rbxassetid://7545764969"
+Sound.Volume = 0.5
+Sound:Play()
+
+StarterGui:SetCore("SendNotification", { 
+    Title = "Any Bugs? DM egoistic.reborn";
+    Text = "Chaos Script (Keybind) Loaded!";
+    Icon = "rbxthumb://type=Asset&id=9915433572&w=150&h=150";
+    Duration = 16
+})
+
+wait(2)
+StarterGui:SetCore("SendNotification", {
+    Title = "Keybinds";
+    Text = "Insert = Toggle Menu | B = Blood Dagger | Y = Emerald Greatsword";
+    Duration = 8
+})
+local Players = game:GetService("Players")
+local ContextActionService = game:GetService("ContextActionService")
+local player = Players.LocalPlayer
